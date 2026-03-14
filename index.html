@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dice Remote</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        body { background: #050505; color: #555; font-family: monospace; padding: 20px; text-align: center; }
+        .container { max-width: 350px; margin: auto; }
+        input { width: 100%; padding: 15px; background: #111; border: 1px solid #222; color: #d4af37; border-radius: 8px; margin-bottom: 10px; text-align: center; font-size: 16px; }
+        button { width: 100%; padding: 15px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+        .btn-link { background: #1a1a1a; color: #d4af37; border: 1px solid #d4af37; }
+        .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 30px 0; }
+        .key { background: #111; color: #fff; height: 60px; font-size: 20px; border: 1px solid #333; }
+        .key:active { background: #d4af37; color: #000; }
+        .btn-roll { background: #d4af37; color: #000; height: 70px; font-size: 18px; margin-top: 10px; }
+        #status { font-size: 11px; margin-bottom: 20px; letter-spacing: 1px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="status">UNLINKED</div>
+        <input type="text" id="roomName" placeholder="SECRET KEY">
+        <button class="btn-link" onclick="link()">LINK SYSTEM</button>
+        
+        <div style="margin-top:20px; font-size: 11px;">BUFFER: <span id="seq" style="color:#d4af37">[]</span></div>
+        <div class="keypad" id="kp"></div>
+        
+        <button class="btn-roll" onclick="send()">TRANSMIT ROLL</button>
+        <button onclick="clearS()" style="background:transparent; color:#333; font-size:10px;">RESET BUFFER</button>
+    </div>
+
+    <script>
+        let peer = new Peer(), conn = null, sequence = [];
+
+        function link() {
+            const room = document.getElementById('roomName').value.trim();
+            conn = peer.connect('dice-pro-' + room);
+            conn.on('open', () => {
+                document.getElementById('status').innerText = "SYSTEM ACTIVE";
+                document.getElementById('status').style.color = "#d4af37";
+            });
+            conn.on('data', data => {
+                if(data.type === 'REVEALED' && navigator.vibrate) navigator.vibrate([150, 50, 150]);
+            });
+        }
+
+        function add(n) { if(sequence.length < 6) { sequence.push(n); render(); } }
+        function render() { document.getElementById('seq').innerText = JSON.stringify(sequence); }
+        function clearS() { sequence = []; render(); }
+
+        function send() {
+            if(!conn || !conn.open) return alert("Not linked");
+            let vals = [...sequence];
+            while(vals.length < 6) vals.push(Math.floor(Math.random()*6)+1);
+            conn.send({ type: 'ROLL', vals: vals });
+            sequence = []; render();
+        }
+
+        const kp = document.getElementById('kp');
+        for(let i=1; i<=6; i++) {
+            const b = document.createElement('button');
+            b.className = 'key'; b.innerText = i;
+            b.onclick = () => add(i);
+            kp.appendChild(b);
+        }
+    </script>
+</body>
+</html>
